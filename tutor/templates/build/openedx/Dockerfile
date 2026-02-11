@@ -74,8 +74,19 @@ COPY --from=code /openedx/edx-platform /
 FROM scratch AS mnt-{{ name }}
 {% endfor %}
 
+###### Install nodejs with nodeenv in /openedx/nodeenv
+# This stage installs the Node environment (binary)
+FROM python AS nodejs
+ENV VIRTUAL_ENV=/openedx/venv/
+ENV PATH=/openedx/nodeenv/bin:/openedx/venv/bin:${PATH}
+
+# Install nodeenv with the version provided by edx-platform
+# https://github.com/openedx/edx-platform/blob/master/requirements/edx/assets.txt
+RUN $PIP_COMMAND install nodeenv==1.9.1
+RUN nodeenv /openedx/nodeenv --node=24.12.0 --prebuilt
+
 ###### Install python requirements in virtualenv
-FROM python AS python-requirements
+FROM nodejs AS python-requirements
 ENV PATH=/openedx/venv/bin:${PATH}
 ENV VIRTUAL_ENV=/openedx/venv/
 ENV XDG_CACHE_HOME=/openedx/.cache
@@ -127,15 +138,9 @@ RUN --mount=type=cache,target=/openedx/.cache/pip,sharing=shared \
     $PIP_COMMAND install '{{ extra_requirements }}'
 {% endfor %}
 
-###### Install nodejs with nodeenv in /openedx/nodeenv
-FROM python AS nodejs-requirements
-ENV VIRTUAL_ENV=/openedx/venv/
-ENV PATH=/openedx/nodeenv/bin:/openedx/venv/bin:${PATH}
-
-# Install nodeenv with the version provided by edx-platform
-# https://github.com/openedx/edx-platform/blob/master/requirements/edx/assets.txt
-RUN $PIP_COMMAND install nodeenv==1.9.1
-RUN nodeenv /openedx/nodeenv --node=24.12.0 --prebuilt
+###### Install nodejs requirements
+FROM python-requirements AS nodejs-requirements
+ENV PATH=/openedx/nodeenv/bin:${PATH}
 
 # Install nodejs requirements
 ARG NPM_REGISTRY={{ NPM_REGISTRY }}
